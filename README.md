@@ -188,7 +188,7 @@ Run `npm run test:event-submissions` for the form endpoint, the queue actions an
 
 ## Facebook Page publishing
 
-The **Firelands Current Publishing** Meta app (`1640810601082553`) sends news to Page API ID `1342964875571057`. The separate **Firelands Current** app handles reader Facebook sign-in. Use a Page token with `pages_manage_posts`, `pages_read_engagement`, and `pages_show_list`, issued for the publishing app and the correct Page. The current verified token expires December 1, 2026; renew it before then. Business verification alone does not establish ongoing Page access.
+The **Firelands Current Publishing** Meta app (`1640810601082553`) sends news to Page API ID `1342964875571057`. The separate **Firelands Current** app handles reader Facebook sign-in. Use a Page token with `pages_manage_posts`, `pages_read_engagement`, and `pages_show_list`, issued for the publishing app and the correct Page. Check the recorded expiration at `/admin/facebook` and renew the token before it expires. Business verification alone does not establish ongoing Page access.
 
 Migration `0018_facebook_posts.sql` creates the posting ledger and database triggers. Stories already published when it runs start in **Archive review**, since some may have been shared manually. Editors check the Page and either record the full existing post ID (`pageid_postid`) or queue a missing story. Existing IDs can be retrieved from the Page's `/feed` in Meta's Graph API Explorer. Recording an existing post is a staff assertion that it links to that story; the dashboard does not verify its contents with Meta. Each queue or record action is audited. Queuing is unavailable for drafts or stories already recorded as posted.
 
