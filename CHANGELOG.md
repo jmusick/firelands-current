@@ -2,6 +2,12 @@
 
 All notable changes to Firelands Current are recorded here. The site follows [Semantic Versioning](https://semver.org/): the version lives in `package.json` and is shown in the site footer.
 
+## [1.38.2] - 2026-12-02
+
+### Fixed
+
+- Updated the WebSocket dependency used by the Cloudflare tooling to address a high-severity denial-of-service vulnerability ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
+
 ## [1.38.1] - 2026-11-26
 
 ### Fixed
