@@ -187,8 +187,17 @@ test('disabled, missing, expired and local configurations never contact Meta', a
   }
 });
 
-test('wrong Page identity blocks posting before a story is claimed', async () => {
+test('a Page token with no scheduled expiry can post after the identity check', async () => {
+  const f = setup(); f.article('long-lived'); f.due();
+  f.config.FACEBOOK_TOKEN_EXPIRES_AT = 'never';
+  const graph = fakeGraph(() => json({ id: `${PAGE}_123` }));
+  assert.equal((await run(f, graph)).posted, 1);
+  assert.equal(f.post('long-lived').post_id, `${PAGE}_123`);
+});
+
+test('wrong Page identity blocks posting before a story is claimed, including for a non-expiring token', async () => {
   const f = setup(); f.article('wrong'); f.due();
+  f.config.FACEBOOK_TOKEN_EXPIRES_AT = 'never';
   const result = await publishFacebookStories(f.config, { now: () => NOW, fetch: async () => json({ id: '9999', can_post: true }) });
   assert.equal(result.paused, true);
   assert.equal(f.post('wrong').status, 'pending');

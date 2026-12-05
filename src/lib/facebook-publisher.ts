@@ -14,6 +14,7 @@ export type FacebookStatus = 'review' | 'pending' | 'posting' | 'posted' | 'fail
 export const FACEBOOK_STATUS_LABELS: Record<FacebookStatus, string> = {
   review: 'Archive review', pending: 'Queued', posting: 'Sending', posted: 'Posted', failed: 'Needs attention', uncertain: 'Check Facebook',
 };
+export const FACEBOOK_TOKEN_NO_EXPIRY = 'never';
 const MAX_ATTEMPTS = 6;
 const LEASE_MS = 5 * 60_000;
 
@@ -22,6 +23,7 @@ export function facebookConnectionIssue(config: FacebookConfig, now = Date.now()
   if (!/^\d+$/.test(config.FACEBOOK_PAGE_ID ?? '')) return 'The Facebook Page ID is missing or invalid.';
   if (!/^v\d+\.\d+$/.test(config.FACEBOOK_GRAPH_VERSION ?? '')) return 'The Facebook API version is missing or invalid.';
   if (config.SITE_URL !== 'https://firelandscurrent.com') return 'Posting requires the production site URL.';
+  if (config.FACEBOOK_TOKEN_EXPIRES_AT === FACEBOOK_TOKEN_NO_EXPIRY) return null;
   const expiresAt = Number(config.FACEBOOK_TOKEN_EXPIRES_AT);
   if (!Number.isFinite(expiresAt) || expiresAt <= 0) return 'Record the verified token expiration before enabling posting.';
   if (expiresAt <= now) return 'The Facebook Page access token has expired. Renew it before retrying.';

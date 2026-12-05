@@ -12,7 +12,7 @@
     "FACEBOOK_AUTO_POST_ENABLED": "true",
     "FACEBOOK_PAGE_ID": "1342964875571057",
     "FACEBOOK_GRAPH_VERSION": "v26.0",
-    "FACEBOOK_TOKEN_EXPIRES_AT": "1796230800000"
+    "FACEBOOK_TOKEN_EXPIRES_AT": "never"
   },
   "triggers": { "crons": ["*/5 * * * *"] },
   "routes": [

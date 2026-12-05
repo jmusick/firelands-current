@@ -4,7 +4,7 @@ import { ExternalLink, Send } from '@lucide/astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { ADMIN, requireSection } from '../../../lib/admin';
 import { facebookDashboard } from '../../../lib/facebook-admin';
-import { facebookConnectionIssue, facebookPostUrl, FACEBOOK_STATUS_LABELS } from '../../../lib/facebook-publisher';
+import { facebookConnectionIssue, facebookPostUrl, FACEBOOK_STATUS_LABELS, FACEBOOK_TOKEN_NO_EXPIRY } from '../../../lib/facebook-publisher';
 
 const denied = requireSection(Astro, ADMIN.facebook);
 if (denied) return denied;
@@ -13,7 +13,9 @@ const page = Number.isSafeInteger(pageValue) ? Math.max(1, Math.min(100000, page
 const dashboard = await facebookDashboard(Astro.url.searchParams.get('status') ?? '', page);
 const enabled = env.FACEBOOK_AUTO_POST_ENABLED === 'true';
 const issue = facebookConnectionIssue(env);
-const expiresAt = Number(env.FACEBOOK_TOKEN_EXPIRES_AT);
+const tokenExpiry = String(env.FACEBOOK_TOKEN_EXPIRES_AT);
+const tokenHasNoExpiry = tokenExpiry === FACEBOOK_TOKEN_NO_EXPIRY;
+const expiresAt = Number(tokenExpiry);
 const date = (value: number | null | undefined) => value ? new Date(value).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
 const stale = !dashboard.health?.last_run_at || Date.now() - dashboard.health.last_run_at > 15 * 60_000;
 const pageUrl = (n: number) => `/admin/facebook?status=${dashboard.filter}&page=${n}`;
@@ -26,7 +28,7 @@ const pageUrl = (n: number) => `/admin/facebook?status=${dashboard.filter}&page=
   {Astro.url.searchParams.has('updated') && <p class="notice" role="status">Posting record updated.</p>}
   <section class="card health" aria-label="Publisher status">
     <p><strong>{enabled ? 'Automatic posting enabled' : 'Automatic posting paused'}</strong></p>
-    <p>Last check: {date(dashboard.health?.last_run_at)} Eastern. Token expires: {date(expiresAt)} Eastern.</p>
+    <p>Last check: {date(dashboard.health?.last_run_at)} Eastern. {tokenHasNoExpiry ? 'Token has no scheduled expiration.' : `Token expires: ${date(expiresAt)} Eastern.`}</p>
     {issue && <p class="message">{issue}</p>}
     {!issue && expiresAt - Date.now() < 14 * 24 * 60 * 60_000 && <p class="message">Renew the Page token within two weeks to keep stories posting.</p>}
     {enabled && stale && <p class="message">No publisher check in the last 15 minutes. Check the Cloudflare cron trigger and Worker logs.</p>}
