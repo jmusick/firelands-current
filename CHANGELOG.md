@@ -2,6 +2,12 @@
 
 All notable changes to Firelands Current are recorded here. The site follows [Semantic Versioning](https://semver.org/): the version lives in `package.json` and is shown in the site footer.
 
+## [1.38.3] - 2026-12-04
+
+### Fixed
+
+- Facebook publishing accepts Page tokens that Meta reports have no scheduled expiration. The publisher still checks the Page and its posting permission on every run.
+
 ## [1.38.2] - 2026-12-02
 
 ### Fixed
