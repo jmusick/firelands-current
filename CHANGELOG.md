@@ -2,6 +2,12 @@
 
 All notable changes to Firelands Current are recorded here. The site follows [Semantic Versioning](https://semver.org/): the version lives in `package.json` and is shown in the site footer.
 
+## [1.38.4] - 2026-12-07
+
+### Fixed
+
+- The Content Security Policy is now enforced: browsers block scripts without the page's nonce and any resource from a source the policy doesn't name, instead of only reporting them (#7). Violation reports keep arriving at `/api/csp-report`.
+
 ## [1.38.3] - 2026-12-04
 
 ### Fixed
