@@ -9,10 +9,10 @@ export function applySecurityHeaders(headers: Headers) {
 }
 
 /**
- * The Content Security Policy is on trial: browsers report violations to `/api/csp-report` but block
- * nothing. Set this to true to enforce it once the reports are clean (see README, "Content Security Policy").
+ * The Content Security Policy is enforced, and browsers still report violations to `/api/csp-report`.
+ * Set this to false to fall back to report-only (see README, "Content Security Policy").
  */
-export const CSP_ENFORCE = false;
+export const CSP_ENFORCE = true;
 export const CSP_REPORT_PATH = '/api/csp-report';
 const CSP_REPORT_GROUP = 'csp';
 
