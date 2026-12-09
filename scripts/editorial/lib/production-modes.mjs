@@ -21,7 +21,7 @@ function scope(data) {
 }
 
 /** One round trip of read-only queries that every production mode starts from. */
-function inspect(target, data) {
+function inspect(target, data, authorEmail) {
   const s = scope(data);
   const names = ['articles', 'events', 'threads', 'media', 'facebook', 'users', 'counts', 'sections', 'health', 'audits', 'migrations', 'features', 'updated_facebook'];
   const everyId = [...s.news, ...s.events].map(row => row.id);
@@ -31,7 +31,8 @@ function inspect(target, data) {
     SELECT * FROM forum_threads WHERE article_id IN (${idList(s.news)}) OR event_id IN (${idList(s.events)}) OR id IN (${idList(data.threads)}) ORDER BY id;
     SELECT * FROM media WHERE id IN (${idList(data.images.map(image => image.record))}) OR object_key IN (${valueList(s.uploaded.map(image => image.record.object_key))}) ORDER BY id;
     SELECT * FROM facebook_posts WHERE article_id IN (${idList(data.articles)}) ORDER BY article_id;
-    SELECT id,name FROM user WHERE id IN (${q(data.actor.id)},'newsroom') ORDER BY id;
+    SELECT id,CASE WHEN email=${q(authorEmail)} THEN 1 ELSE 0 END AS matches_author_email
+      FROM user WHERE id IN (${q(data.actor.id)},'newsroom') ORDER BY id;
     SELECT (SELECT COUNT(*) FROM news_articles) AS stories,(SELECT COUNT(*) FROM events) AS events,(SELECT COUNT(*) FROM forum_threads) AS discussions,(SELECT COUNT(*) FROM media) AS images;
     SELECT section,COUNT(*) AS n FROM news_articles WHERE status='published' GROUP BY section ORDER BY section;
     SELECT last_run_at,last_success_at,last_error FROM facebook_publisher_health WHERE id=1;
@@ -51,7 +52,7 @@ function checkBefore(current, data, prepared) {
   for (const row of data.threads) assert(!current.threads.some(item => item.id === row.id || (row.article_id && item.article_id === row.article_id) || (row.event_id && item.event_id === row.event_id)), 'Discussion conflict');
   assert.equal(current.facebook.length, 0, 'A Facebook delivery already exists for a new story');
   for (const row of data.audits) assert(!current.audits.some(item => item.id === row.id), 'Audit entry already exists');
-  assert(current.users.some(row => row.id === data.actor.id && row.name === data.actor.name), 'The author account differs on the target');
+  assert(current.users.some(row => row.id === data.actor.id && row.matches_author_email === 1), 'The author account differs on the target');
   assert(current.users.some(row => row.id === 'newsroom'), 'The discussion author is missing on the target');
   assert.deepEqual(current.media, sortById(s.existing.map(image => image.record)), 'Library photo rows on the target differ from the reviewed local rows (or an uploaded photo already exists)');
   for (const change of prepared.updates) assert.deepEqual(current[change.table === 'events' ? 'events' : 'articles'].find(row => row.id === change.before.id), change.before, 'Update target changed after preparation');
@@ -108,7 +109,7 @@ export async function prepare({ loaded, journal, local, target }) {
   assert.deepEqual(retained, journal.read('evidence/local-http-verification.json').retained_images ?? [], 'Retained lead photos changed since local HTTP verification');
   data.images.push(...retained);
   const s = scope(data);
-  const current = inspect(target, data);
+  const current = inspect(target, data, loaded.manifest.author.email);
   // The local database must still hold exactly what was reviewed.
   const localState = await checkLocalState({ manifest: loaded.manifest, data, before: journal.read('local-before.json'), after: await local.snapshot() });
   const migrations = (await local.db.prepare('SELECT name FROM d1_migrations ORDER BY id').all()).results;
@@ -157,7 +158,7 @@ export async function publish({ loaded, journal, target, options }) {
   const { data, prepared, baseline } = loadStage({ loaded, journal, target });
   const s = scope(data);
   assert.equal(hash(journal.readBytes('sync-production.sql')), prepared.sql_sha256, 'The prepared SQL changed');
-  let current = inspect(target, data);
+  let current = inspect(target, data, loaded.manifest.author.email);
   if (!journal.exists('production-write-intent.json')) {
     checkBefore(current, data, prepared);
     await checkImages(target.origin, s.existing);
@@ -175,7 +176,7 @@ export async function publish({ loaded, journal, target, options }) {
     assert.equal(journal.read('production-write-intent.json').sql_sha256, prepared.sql_sha256);
     assert(data.articles.every(row => current.articles.some(item => item.id === row.id)) && data.events.every(row => current.events.some(item => item.id === row.id)), 'A write was started without complete content; inspect before any further write');
   }
-  current = inspect(target, data);
+  current = inspect(target, data, loaded.manifest.author.email);
   remoteVerify(current, data, prepared, baseline);
   assert(current.facebook.length === data.articles.length && current.facebook.every(row => row.status === 'review' && row.attempts === 0 && !row.post_id), 'Facebook must stay in review until the queue step');
   const live = await checkPages(target.origin, liveContext(loaded, data, current, baseline.threads));
@@ -187,7 +188,7 @@ export async function queue({ loaded, journal, target, options }) {
   checkWindow(loaded.manifest, options);
   const { data, prepared, baseline } = loadStage({ loaded, journal, target });
   assert(journal.exists('production-publication.json'), 'Verify publication before releasing Facebook deliveries');
-  const current = inspect(target, data);
+  const current = inspect(target, data, loaded.manifest.author.email);
   remoteVerify(current, data, prepared, baseline);
   await checkPages(target.origin, liveContext(loaded, data, current, baseline.threads));
   const choice = loaded.manifest.facebook?.queue ?? 'new-stories';
@@ -208,7 +209,7 @@ export async function queue({ loaded, journal, target, options }) {
     journal.saveText('queue-facebook.sql', queueSql);
     journal.saveText('evidence/production-queue-output.txt', target.executeFile(journal.at('queue-facebook.sql')));
   }
-  const after = inspect(target, data);
+  const after = inspect(target, data, loaded.manifest.author.email);
   assert(wanted.every(article => after.facebook.some(row => row.article_id === article.id && ['pending', 'posting', 'posted'].includes(row.status))), 'A delivery was not queued');
   assert(data.articles.filter(article => !wanted.includes(article)).every(article => after.facebook.some(row => row.article_id === article.id && row.status === 'review')), 'A held story left review');
   assert.equal(after.audits.filter(row => row.action === 'facebook_queue' && wanted.some(article => article.id === row.target_id)).length, wanted.length);
@@ -219,7 +220,7 @@ export async function queue({ loaded, journal, target, options }) {
 export async function verify({ loaded, journal, target }) {
   const { data, prepared, baseline } = loadStage({ loaded, journal, target });
   const s = scope(data);
-  const current = inspect(target, data);
+  const current = inspect(target, data, loaded.manifest.author.email);
   remoteVerify(current, data, prepared, baseline);
   const deltas = { stories: data.articles.length, events: data.events.length, discussions: data.threads.length, images: s.uploaded.length };
   for (const [key, delta] of Object.entries(deltas)) assert.equal(current.counts[0][key], baseline.counts[0][key] + delta, key + ' count');

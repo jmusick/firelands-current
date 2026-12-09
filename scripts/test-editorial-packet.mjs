@@ -127,6 +127,10 @@ test('publication verifies retained lead photos without adding them to the froze
     await assert.rejects(prepare(args), /Image differs/);
     assert.equal(target.writes, 0);
     corruptPhoto = false;
+    const setRemoteEditor = remote.sqlite.prepare("UPDATE user SET name=?, email=? WHERE id='editor'");
+    setRemoteEditor.run('Production profile', 'different@example.test');
+    await assert.rejects(prepare(args), /author account differs/);
+    setRemoteEditor.run('Production profile', m.author.email);
     await prepare(args);
     await assert.rejects(publish({ ...args, target: { ...target, name: 'production', origin: 'https://firelandscurrent.com' } }), /Prepared target differs/);
     await assert.rejects(queue(args), /publication/);
@@ -136,6 +140,7 @@ test('publication verifies retained lead photos without adding them to the froze
     assert.equal(target.writes, 0);
     journal.saveBytes('sync-production.sql', sql);
     await publish(args);
+    assert.equal(remote.sqlite.prepare("SELECT byline FROM news_articles WHERE slug='local-brief'").get().byline, 'Editor');
     assert.equal(remote.sqlite.prepare("SELECT status FROM facebook_posts WHERE article_id NOT LIKE 'existing-%'").get().status, 'review');
     corruptPhoto = true;
     await assert.rejects(queue(args), /Image differs/);
