@@ -2,6 +2,12 @@
 
 All notable changes to Firelands Current are recorded here. The site follows [Semantic Versioning](https://semver.org/): the version lives in `package.json` and is shown in the site footer.
 
+## [1.38.5] - 2026-12-09
+
+### Fixed
+
+- Editorial packets can publish after an author changes their profile display name. The sync verifies that the account ID and email match, and public stories show the author's current profile name.
+
 ## [1.38.4] - 2026-12-07
 
 ### Fixed
