@@ -11,6 +11,7 @@ import { hash, idList, insertSql, normalizeText, q, updateSql, valueList } from 
 const TIMESTAMPS = ['created_at', 'published_at', 'updated_at'];
 const sortById = rows => [...rows].sort((a, b) => a.id.localeCompare(b.id));
 const sameSet = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+const PUBLISHED_SECTIONS = "SELECT section,COUNT(*) AS n FROM news_articles WHERE status='published' GROUP BY section ORDER BY section";
 
 function scope(data) {
   const changedNews = data.changed.filter(change => change.table === 'news_articles').map(change => change.after);
@@ -34,7 +35,7 @@ function inspect(target, data, authorEmail) {
     SELECT id,CASE WHEN email=${q(authorEmail)} THEN 1 ELSE 0 END AS matches_author_email
       FROM user WHERE id IN (${q(data.actor.id)},'newsroom') ORDER BY id;
     SELECT (SELECT COUNT(*) FROM news_articles) AS stories,(SELECT COUNT(*) FROM events) AS events,(SELECT COUNT(*) FROM forum_threads) AS discussions,(SELECT COUNT(*) FROM media) AS images;
-    SELECT section,COUNT(*) AS n FROM news_articles WHERE status='published' GROUP BY section ORDER BY section;
+    ${PUBLISHED_SECTIONS};
     SELECT last_run_at,last_success_at,last_error FROM facebook_publisher_health WHERE id=1;
     SELECT * FROM admin_audit_log WHERE id IN (${idList(data.audits)}) OR target_id IN (${valueList(everyId)}) OR target_media_id IN (${idList(s.uploaded.map(image => image.record))}) ORDER BY id;
     SELECT name FROM d1_migrations ORDER BY id;
@@ -114,7 +115,7 @@ export async function prepare({ loaded, journal, local, target }) {
   const localState = await checkLocalState({ manifest: loaded.manifest, data, before: journal.read('local-before.json'), after: await local.snapshot() });
   const migrations = (await local.db.prepare('SELECT name FROM d1_migrations ORDER BY id').all()).results;
   assert.deepEqual(migrations.map(row => row.name).sort(), current.migrations.map(row => row.name).sort(), 'The target schema differs from the local one; apply migrations first');
-  const localSections = (await local.db.prepare("SELECT section,COUNT(*) AS n FROM news_articles WHERE status='published' GROUP BY section ORDER BY section").all()).results;
+  const localSections = (await local.db.prepare(PUBLISHED_SECTIONS).all()).results;
   const prepared = { actor: data.actor, target: { name: target.name, origin: target.origin }, local_sections: localSections, retained_images: retained, updates: [], features: [] };
   for (const update of loaded.manifest.updates) {
     const table = update.table, local_ = data.changed.find(change => change.table === table && change.after.slug === update.slug);
@@ -217,14 +218,15 @@ export async function queue({ loaded, journal, target, options }) {
   return after.facebook.map(({ article_id, status, attempts, post_id, last_error }) => ({ article_id, status, attempts, post_id, last_error }));
 }
 
-export async function verify({ loaded, journal, target }) {
+export async function verify({ loaded, journal, local, target }) {
   const { data, prepared, baseline } = loadStage({ loaded, journal, target });
   const s = scope(data);
   const current = inspect(target, data, loaded.manifest.author.email);
   remoteVerify(current, data, prepared, baseline);
   const deltas = { stories: data.articles.length, events: data.events.length, discussions: data.threads.length, images: s.uploaded.length };
   for (const [key, delta] of Object.entries(deltas)) assert.equal(current.counts[0][key], baseline.counts[0][key] + delta, key + ' count');
-  assert.deepEqual(current.sections, prepared.local_sections, 'Local and target section counts differ');
+  const localSections = (await local.db.prepare(PUBLISHED_SECTIONS).all()).results;
+  assert.deepEqual(current.sections, localSections.map(row => ({ ...row })), 'Local and target section counts differ');
   const choice = loaded.manifest.facebook?.queue ?? 'new-stories';
   const queued = data.articles.filter(row => choice === 'new-stories' || loaded.manifest.stories.some(story => story.slug === row.slug && choice.includes(story.key)));
   assert.equal(current.audits.filter(row => row.action === 'facebook_queue' && queued.some(article => article.id === row.target_id)).length, queued.length, 'Queue audit count for this packet');

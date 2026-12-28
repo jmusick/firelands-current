@@ -87,6 +87,8 @@ test('publication verifies retained lead photos without adding them to the froze
     fixture.sqlite.prepare(`INSERT INTO admin_audit_log (id,actor_id,actor_name,target_type,target_id,target_label,action,detail,created_at)
       VALUES ('old-queue','editor','Editor','story','existing-update','Existing story','facebook_queue','Earlier delivery',1)`).run();
   }
+  local.sqlite.prepare(`INSERT INTO news_articles (id,slug,headline,summary,body,section,community,byline,author_id,status,published_at,created_at,updated_at)
+    VALUES ('existing-retired','existing-retired','Retired local story','Old summary','Old body','local','Sandusky','Editor','editor','published',1,1,1)`).run();
   local.env = { MEDIA: { get: async key => key === 'library/retained.jpg' ? { arrayBuffer: async () => photoBytes } : null } };
   const journal = openJournal('2026-10-24', dir);
   const m = manifest(), loaded = { manifest: m, manifestSha256: hash(JSON.stringify(m)), inputs: {} };
@@ -154,7 +156,11 @@ test('publication verifies retained lead photos without adding them to the froze
     assert.equal(remote.sqlite.prepare("SELECT featured FROM news_articles WHERE id='existing-feature'").get().featured, 0);
     assert.equal(remote.sqlite.prepare("SELECT count(*) AS n FROM admin_audit_log WHERE action='facebook_queue' AND target_id NOT LIKE 'existing-%'").get().n, 1);
     assert.equal(remote.sqlite.prepare("SELECT detail FROM admin_audit_log WHERE id='old-queue'").get().detail, 'Earlier delivery');
+    await assert.rejects(verify(args), /Local and target section counts differ/);
+    const prepared = journal.readBytes('production-content.json');
+    local.sqlite.prepare("UPDATE news_articles SET status='draft' WHERE id='existing-retired'").run();
     await verify(args);
+    assert.deepEqual(journal.readBytes('production-content.json'), prepared);
     remote.sqlite.prepare("DELETE FROM admin_audit_log WHERE action='facebook_queue' AND target_id NOT LIKE 'existing-%'").run();
     await assert.rejects(verify(args), /Queue audit count for this packet/);
   } finally { globalThis.fetch = originalFetch; local.close(); remote.close(); rmSync(dir, { recursive: true, force: true }); }

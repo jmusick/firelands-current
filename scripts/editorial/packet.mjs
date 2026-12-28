@@ -77,7 +77,7 @@ const target = targetFor(mode, options, stateDir);
 const journal = openJournal(date, options['--journal-dir']);
 const loaded = loadManifest(journal.packetDir, date);
 const runOptions = { ignoreWindow: options['--ignore-window'] === true };
-const needsLocal = LOCAL_MODES.includes(mode) || mode === '--prepare';
+const needsLocal = LOCAL_MODES.includes(mode) || mode === '--prepare' || mode === '--verify';
 const local = needsLocal ? await openLocal(stateDir) : null;
 try {
   const args = { loaded, journal, local, target, options: runOptions };
