@@ -2,6 +2,12 @@
 
 All notable changes to Firelands Current are recorded here. The site follows [Semantic Versioning](https://semver.org/): the version lives in `package.json` and is shown in the site footer.
 
+## [1.38.6] - 2026-12-28
+
+### Fixed
+
+- Final editorial packet verification uses current local section counts, so editors can rerun it after unpublishing retired briefs in local dev.
+
 ## [1.38.5] - 2026-12-09
 
 ### Fixed
