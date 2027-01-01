@@ -55,7 +55,7 @@
     "test:a11y": "node scripts/test-a11y.mjs"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.4.9",
+    "@astrojs/cloudflare": "^15.0.0",
     "@lucide/astro": "^1.84.0",
     "astro": "^7.4.13",
     "better-auth": "^1.7.29",
@@ -70,7 +70,7 @@
     "axe-core": "4.14.1",
     "playwright": "1.65.1",
     "typescript": "^6.0.3",
-    "wrangler": "^4.157.0"
+    "wrangler": "^4.177.0"
   },
   "overrides": {
     "undici@^7": "^7.30.1",
