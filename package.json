@@ -56,19 +56,19 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",
-    "@lucide/astro": "^1.84.0",
+    "@lucide/astro": "^1.96.0",
     "astro": "^7.4.13",
-    "better-auth": "^1.7.29",
+    "better-auth": "^1.7.32",
     "easymde": "2.21.0",
-    "jose": "^6.2.19",
-    "marked": "^18.4.0"
+    "jose": "^6.3.1",
+    "marked": "^18.4.4"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "4.14.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "axe-core": "4.14.1",
-    "playwright": "1.65.1",
+    "playwright": "1.66.1",
     "typescript": "^6.0.3",
     "wrangler": "^4.157.0"
   },
